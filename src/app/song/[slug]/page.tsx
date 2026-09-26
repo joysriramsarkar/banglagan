@@ -1,386 +1,321 @@
-
-'use client';
-
-import React, { useEffect, useState } from 'react';
-import { getSongBySlug } from '@/services/bangla-song-database';
-import { getProcessedMockSongs } from '@/data/all-songs';
-import { notFound, useParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Music, User, Disc3, Tag, Calendar, Feather, WifiOff, Loader2, Home, ListMusic, Library, ChevronLeft, ChevronRight, Users as UsersIcon, Youtube, Headphones } from 'lucide-react';
-import { toBengaliNumerals, cleanLyricsForDisplay } from '@/lib/utils';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { Separator } from '@/components/ui/separator';
+import React from 'react';
+import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { 
+  getWorkBySlug, 
+  getWorkById, 
+  getRecordingsForWork, 
+  getLyricsForWork, 
+  getSourcesForEntity,
+  getAllArtists,
+  getRelatedWorks
+} from '@/services/v2-database';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { 
+  Music, User, Disc3, Tag, Calendar, Feather, ShieldAlert, 
+  Share2, ArrowLeft, History, BookOpen, ExternalLink, Headphones, Sparkles, CheckCircle2
+} from 'lucide-react';
+import { toBengaliNumerals } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
-import type { Song } from '@/types/song';
-import { cn } from "@/lib/utils"
 
+export const dynamic = 'force-dynamic';
 
-const SpotifyIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <title>Spotify</title>
-        <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.922 17.513a.47.47 0 0 1-.652.126c-2.31-1.42-5.242-1.748-8.738-.953a.47.47 0 0 1-.523-.448.47.47 0 0 1 .448-.523c3.743-.852 7.002-.488 9.58 1.05.27.16.35.53.185.8zM18.8 14.15a.593.593 0 0 1-.82.162c-2.6-1.58-6.5-2.076-9.663-1.134a.593.593 0 0 1-.667-.552.593.593 0 0 1 .552-.667c3.51-.99 7.82-.443 10.74 1.34.31.18.42.61.255.918zm.13-3.23a.74.74 0 0 1-1.02.2c-2.95-1.8-7.7-2.2-11.22-1.2A.74.74 0 0 1 5.92 9.09a.74.74 0 0 1 .83-.677c3.96-1.1 9.1-.55 12.42 1.45.35.21.48.7.27 1.05z"/>
-    </svg>
-);
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const work = (await getWorkBySlug(slug)) || (await getWorkById(slug));
+  if (!work) {
+    return { title: 'গান পাওয়া যায়নি - বাংলা গান' };
+  }
+  return {
+    title: `${work.title_bn} (${work.title_en || ''}) - গানের কথা ও তথ্য | বাংলা গান`,
+    description: `${work.title_bn} গানের কথা, সুরকার, গীতিকার, রেকর্ডিং এবং ঐতিহাসিক তথ্য।`,
+  };
+}
 
-const AppleMusicIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <title>Apple Music</title>
-      <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0Zm4.138 16.12a3.83 3.83 0 0 1-2.046.587c-.63 0-1.192-.167-1.922-.515a.48.48 0 0 0-.42.015c-.179.09-.315.255-.315.45v2.924a.465.465 0 0 1-.465.465.465.465 0 0 1-.465-.465V15.52c0-.21-.12-.39-.3-.465a.495.495 0 0 0-.45.03c-.75.36-1.32.54-1.95.54a3.9 3.9 0 0 1-2.146-.6c-.24-.15-.39-.42-.39-.72v-4.5c0-1.65 1.35-3 3-3s3 1.35 3 3v4.5c0 .3-.15.57-.39.72-.24.15-.54.18-.81.09l-.06-.03c-1.32-.66-2.82-1.02-4.38-1.02s-3.06.36-4.38 1.02l-.06.03c-.27.09-.57.06-.81-.09-.24-.15-.39-.42-.39-.72v-4.5c0-1.65 1.35-3 3-3s3 1.35 3 3v4.5c0 .3-.15.57-.39.72-.24.15-.54.18-.81.09-.24-.15-.39-.42-.39-.72v-4.5c0-1.65 1.35-3 3-3s3 1.35 3 3v4.5c0 .3-.15.57-.39.72-.24.15-.54.18-.81.09l-.06-.03c-.66-.33-1.35-.54-2.07-.63v-1.17c1.32.09 2.61-.15 3.78-.69 1.17.54 2.46.78 3.78.69v-1.17c-.72-.09-1.41-.3-2.07-.63l-.06-.03c-.27-.09-.57-.06-.81-.09z"/>
-    </svg>
-);
+export default async function SongDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const work = (await getWorkBySlug(slug)) || (await getWorkById(slug));
 
-const YouTubeMusicIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <title>YouTube Music</title>
-        <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 7.84a4.16 4.16 0 1 1 0 8.32 4.16 4.16 0 0 1 0-8.32zm0 5.373a1.213 1.213 0 1 0 0-2.426 1.213 1.213 0 0 0 0 2.426zM9.47 12L15.91 8.2v7.6L9.47 12z"/>
-    </svg>
-);
+  if (!work) {
+    notFound();
+  }
 
-const AmazonMusicIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <title>Amazon Music</title>
-        <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zM8.86 16.517l-1.31-1.31L12 10.767l4.45 4.45-1.31 1.31L12 13.387l-3.14 3.13zm6.28-5.387c.27 0 .5.23.5.5v3.13c0 .27-.23.5-.5.5s-.5-.23-.5-.5v-3.13c0-.27.23-.5.5-.5zm-8.56 0c.27 0 .5.23.5.5v3.13c0 .27-.23.5-.5.5s-.5-.23-.5-.5v-3.13c0-.27.23-.5.5-.5z"/>
-    </svg>
-);
+  const [recordings, lyrics, sources, allArtists, relatedWorks] = await Promise.all([
+    getRecordingsForWork(work.id),
+    work.lyrics_id ? getLyricsForWork(work.lyrics_id) : Promise.resolve(null),
+    getSourcesForEntity(work.source_ids || []),
+    getAllArtists(),
+    getRelatedWorks(work, 6)
+  ]);
 
-const TidalIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <title>Tidal</title>
-        <path d="M12 0L0 12l12 12 12-12L12 0zm0 3.3l5.7 5.7L12 14.7 6.3 9l5.7-5.7zm0 17.4L3.3 15l3 3 5.7 5.7 5.7-5.7 3-3-8.7 5.7z"/>
-    </svg>
-);
+  const artistsById = new Map(allArtists.map(a => [a.id, a]));
 
-const DeezerIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <title>Deezer</title>
-        <path d="M0 18.286h4.93V24H0v-5.714zM6.158 18.286h4.93V24h-4.93v-5.714zm6.158 0h4.93V24h-4.93v-5.714zm6.158 0H24V24h-5.526v-5.714zM0 12.19h4.93v5.714H0V12.19zm6.158 0h4.93v5.714h-4.93V12.19zm6.158 0h4.93v5.714h-4.93V12.19zM0 6.095h4.93v5.714H0V6.095zm6.158 0h4.93v5.714h-4.93V6.095zM0 0h4.93v5.714H0V0z"/>
-    </svg>
-);
+  const lyricistNames = (work.lyricist || []).map(id => ({
+    id,
+    name: artistsById.get(id)?.name_bn || work.lyricist_name || 'অজানা গীতিকার'
+  }));
 
-const PandoraIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <title>Pandora</title>
-        <path d="M3.86 3.86a1.32 1.32 0 0 0-1.32 1.32v13.64a1.32 1.32 0 0 0 1.32 1.32h16.28a1.32 1.32 0 0 0 1.32-1.32V5.18a1.32 1.32 0 0 0-1.32-1.32H3.86zM12 18.14a6.14 6.14 0 1 1 0-12.28 6.14 6.14 0 0 1 0 12.28z"/>
-    </svg>
-);
+  const composerNames = (work.composer || []).map(id => ({
+    id,
+    name: artistsById.get(id)?.name_bn || work.composer_name || 'অজানা সুরকার'
+  }));
 
-const QobuzIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <title>Qobuz</title>
-        <path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm0 2.5a9.5 9.5 0 0 1 9.5 9.5 9.5 9.5 0 0 1-9.5 9.5A9.5 9.5 0 0 1 2.5 12 9.5 9.5 0 0 1 12 2.5zm0 1.846a7.654 7.654 0 0 0-7.654 7.654 7.654 7.654 0 0 0 7.654 7.654 7.654 7.654 0 0 0 7.654-7.654A7.654 7.654 0 0 0 12 4.346zm0 2.769a4.885 4.885 0 0 1 4.885 4.885A4.885 4.885 0 0 1 12 16.885a4.885 4.885 0 0 1-4.885-4.885A4.885 4.885 0 0 1 12 7.115z"/>
-    </svg>
-);
+  const isPublicLyrics = lyrics?.copyright_status === 'public' || lyrics?.copyright_status === 'expired';
 
-const GaanaIcon = (props: React.SVGProps<SVGSVGElement>) => (
-    <svg role="img" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" {...props}>
-        <title>Gaana</title>
-        <path d="M14.966 4.314c-1.428.618-2.613 1.802-3.23 3.231-.082.193-.207.368-.358.519a4.7 4.7 0 0 0-.519.358c-1.428-1.545-3.376-2.584-5.545-2.584C2.128 5.838 0 7.965 0 11.15c0 3.187 2.128 5.313 5.314 5.313 1.95 0 3.68-.868 4.76-2.227a6.22 6.22 0 0 1 1.037.082c3.187 0 5.314-2.126 5.314-5.313a4.83 4.83 0 0 0-.082-1.037c1.359-1.08 2.227-2.81 2.227-4.761 0-2.83-2.044-5.02-4.87-5.02-1.123 0-2.164.314-3.032.85zm-9.652 3.03c2.035 0 3.762 1.428 4.381 3.375a5.27 5.27 0 0 0-1.037.245c-2.456.618-4.761 2.892-4.761 5.722 0 1.282.494 2.456 1.316 3.375-1.95-.868-3.375-2.81-3.375-5.115 0-3.104 2.373-5.639 5.476-5.639zm9.652 1.237c2.035 0 3.762 1.428 4.381 3.375a5.27 5.27 0 0 0-1.037.245c-2.456.618-4.761 2.892-4.761 5.722 0 1.282.494 2.456 1.316 3.375-1.95-.868-3.375-2.81-3.375-5.115 0-3.104 2.373-5.639 5.476-5.639z"/>
-    </svg>
-);
-
-
-const getPlatformBengaliName = (platform: string): string => {
-    const lowerPlatform = platform.toLowerCase();
-    switch (lowerPlatform) {
-        case 'youtube': return 'ইউটিউব';
-        case 'youtube music': return 'ইউটিউব মিউজিক';
-        case 'spotify': return 'স্পটিফাই';
-        case 'apple music': return 'অ্যাপল মিউজিক';
-        case 'amazon': return 'অ্যামাজন মিউজিক';
-        case 'amazon music': return 'অ্যামাজন মিউজিক';
-        case 'tidal': return 'টাইডাল';
-        case 'deezer': return 'ডিজার';
-        case 'pandora': return 'প্যান্ডোরা';
-        case 'qobuz': return 'কোবাজ';
-        case 'gaana': return 'গানা';
-        default: return platform;
-    }
-};
-
-const PlatformIcon = ({ platform, className }: { platform: string, className?: string }) => {
-    const iconClass = cn("w-5 h-5", className);
-    switch (platform.toLowerCase()) {
-        case 'youtube':
-            return <Youtube className={iconClass} />;
-        case 'youtube music':
-            return <YouTubeMusicIcon className={cn(iconClass, "fill-current")} />;
-        case 'spotify':
-            return <SpotifyIcon className={cn(iconClass, "fill-current")} />;
-        case 'apple music':
-            return <AppleMusicIcon className={cn(iconClass, "fill-current")} />;
-        case 'amazon':
-        case 'amazon music':
-            return <AmazonMusicIcon className={cn(iconClass, "fill-current")} />;
-        case 'tidal':
-            return <TidalIcon className={cn(iconClass, "fill-current")} />;
-        case 'deezer':
-            return <DeezerIcon className={cn(iconClass, "fill-current")} />;
-        case 'pandora':
-            return <PandoraIcon className={cn(iconClass, "fill-current")} />;
-        case 'qobuz':
-            return <QobuzIcon className={cn(iconClass, "fill-current")} />;
-        case 'gaana':
-            return <GaanaIcon className={cn(iconClass, "fill-current")} />;
-        default:
-            return <Headphones className={iconClass} />;
-    }
-};
-
-export default function SongPage() {
-  const params = useParams<{ slug: string }>();
-  const slugFromParams = params?.slug;
-
-  const [song, setSong] = useState<Song | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [prevSongSlug, setPrevSongSlug] = useState<string | null>(null);
-  const [nextSongSlug, setNextSongSlug] = useState<string | null>(null);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadSongData = async () => {
-      setLoading(true);
-      setError(null);
-      setSong(null);
-      setPrevSongSlug(null);
-      setNextSongSlug(null);
-      
-      if (typeof slugFromParams !== 'string' || slugFromParams.trim() === '') {
-        if (isMounted) {
-          setError("গানের লিঙ্ক সঠিক নয় বা অসম্পূর্ণ।");
-          setLoading(false);
-        }
-        return;
-      }
-      
-      const slugToFetch = slugFromParams.trim();
-
-      try {
-        const fetchedSong = await getSongBySlug(slugToFetch);
-
-        if (!isMounted) return;
-
-        if (!fetchedSong) {
-          notFound();
-          return;
-        } else {
-          setSong(fetchedSong);
-          
-          const allSongs = getProcessedMockSongs();
-          const nonPlaceholderSongs = allSongs.filter(ms => ms.genre !== 'Placeholder');
-          const currentIndex = nonPlaceholderSongs.findIndex(s => s.slug === fetchedSong.slug);
-
-          if (currentIndex !== -1) {
-            setPrevSongSlug(currentIndex > 0 ? nonPlaceholderSongs[currentIndex - 1].slug : null);
-            setNextSongSlug(currentIndex < nonPlaceholderSongs.length - 1 ? nonPlaceholderSongs[currentIndex + 1].slug : null);
-          }
-        }
-      } catch (e: any) {
-        if (!isMounted) return;
-        console.error(`Failed to load song data for slug: ${slugToFetch}`, e);
-        setError("গানটি আনতে সমস্যা হয়েছে। অনুগ্রহ করে আবার চেষ্টা করুন।");
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    };
-
-    if (slugFromParams !== undefined) {
-      loadSongData();
-    }
-
-    return () => {
-      isMounted = false;
-    };
-  }, [slugFromParams]);
-
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[calc(100vh-20rem)]">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="mt-4 text-lg">তথ্য লোড হচ্ছে...</p>
+  return (
+    <div className="max-w-4xl mx-auto space-y-8 pb-12">
+      {/* Back button & header navigation */}
+      <div className="flex items-center justify-between">
+        <Link href="/songs" className="inline-flex items-center text-sm font-medium text-muted-foreground hover:text-primary transition-colors">
+          <ArrowLeft className="w-4 h-4 mr-1.5" />
+          সকল গানের তালিকা
+        </Link>
+        <Badge variant="outline" className="text-xs px-3 py-1 border-primary/30 text-primary">
+          ID: {work.id}
+        </Badge>
       </div>
-    );
-  }
 
-  if (error) {
-    return (
-      <Alert variant="destructive" className="max-w-2xl mx-auto">
-        <WifiOff className="h-4 w-4" />
-        <AlertTitle>ত্রুটি</AlertTitle>
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
-    );
-  }
-
-  if (!song) {
-    return notFound();
-  }
-
-  const displayTitle = song.title;
-
-	return (
-		<div className="max-w-3xl mx-auto space-y-8">
-			<Card className="shadow-lg">
-				<CardHeader className="pb-4">
-					<div className="flex items-center space-x-3">
-						<Music className="w-8 h-8 text-primary" />
-						<CardTitle className="text-3xl font-bold text-primary">{displayTitle}</CardTitle>
-					</div>
-					<Separator className="my-3" />
-					<div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-sm text-muted-foreground">
-						<div className="flex items-center">
-							<User className="w-4 h-4 mr-2 text-primary/80" />
-							<strong>শিল্পী:</strong>
-							<Link href={`/search?q=${encodeURIComponent(song.artist || 'অজানা শিল্পী')}`} className="ml-1 hover:underline text-primary">
-								{song.artist || 'অজানা শিল্পী'}
-							</Link>
-						</div>
-						{song.lyricist && song.lyricist !== 'অজানা গীতিকার' && (
-							<div className="flex items-center">
-								<Feather className="w-4 h-4 mr-2 text-primary/80" />
-								<strong>গীতিকার:</strong>
-								<Link href={`/search?q=${encodeURIComponent(song.lyricist)}`} className="ml-1 hover:underline text-primary">
-									{song.lyricist}
-								</Link>
-							</div>
-						)}
-						{song.composer && song.composer !== 'অজানা সুরকার' && (
-							<div className="flex items-center">
-								<Disc3 className="w-4 h-4 mr-2 text-primary/80" />
-								<strong>সুরকার:</strong>
-								<Link href={`/search?q=${encodeURIComponent(song.composer)}`} className="ml-1 hover:underline text-primary">
-									{song.composer}
-								</Link>
-							</div>
-						)}
-						{song.genre && song.genre !== 'অজানা ধরণ' && (
-							<div className="flex items-center">
-								<Tag className="w-4 h-4 mr-2 text-primary/80" />
-								<strong>ধরণ:</strong>
-								<Link href={`/search?q=${encodeURIComponent(song.genre)}`} className="ml-1 hover:underline text-primary">
-									{song.genre}
-								</Link>
-							</div>
-						)}
-						{song.releaseYear && song.releaseYear > 0 && (
-							<div className="flex items-center">
-								<Calendar className="w-4 h-4 mr-2 text-primary/80" />
-								<strong>প্রকাশের বছর:</strong>
-								<span className="ml-1">{toBengaliNumerals(song.releaseYear)}</span>
-							</div>
-						)}
-					</div>
-				</CardHeader>
-				{song.lyrics && song.lyrics.trim() !== 'গানের কথা পাওয়া যায়নি' && song.lyrics.trim() !== displayTitle && (
-					<CardContent>
-						<CardDescription className="mt-2 mb-2 text-base font-semibold text-foreground">গানের কথা:</CardDescription>
-						<Separator className="mb-4" />
-						<div className="whitespace-pre-wrap leading-relaxed text-foreground/90 lyrics-container"
-							dangerouslySetInnerHTML={{ __html: cleanLyricsForDisplay(song.lyrics) }} />
-					</CardContent>
-				)}
-			</Card>
-
-            {song.streamingLinks && song.streamingLinks.length > 0 && (
-                <Card className="shadow-md">
-                    <CardHeader>
-                        <CardTitle className="text-xl text-primary flex items-center gap-2">
-                           <Headphones className="w-6 h-6" />
-                           <span>শুনুন</span>
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="flex flex-wrap gap-3">
-                        {song.streamingLinks.map((link, index) => (
-                           <a
-                             key={index}
-                             href={link.url}
-                             target="_blank"
-                             rel="noopener noreferrer"
-                             className="flex-grow basis-40 flex items-center p-3 rounded-md bg-secondary/50 hover:bg-accent/50 transition-colors border"
-                           >
-                                <PlatformIcon platform={link.platform} className="mr-3 text-primary" />
-                                <div className="flex-grow">
-                                   <p className="font-semibold text-secondary-foreground">{getPlatformBengaliName(link.platform)}</p>
-                                   {link.version && <p className="text-xs text-muted-foreground">{link.version}</p>}
-                                </div>
-                                <ChevronRight className="h-5 w-5 text-muted-foreground ml-2" />
-                           </a>
-                        ))}
-                    </CardContent>
-                </Card>
-            )}
-
-            <div className="flex justify-between items-center mt-6">
-                {prevSongSlug ? (
-                    <Link href={`/song/${prevSongSlug}`} passHref>
-                        <Button variant="outline" aria-label="পূর্ববর্তী গান">
-                            <ChevronLeft className="h-5 w-5" />
-                        </Button>
-                    </Link>
-                ) : <Button variant="outline" disabled aria-label="পূর্ববর্তী গান (নিষ্ক্রিয়)"><ChevronLeft className="h-5 w-5" /></Button>}
-                
-                {nextSongSlug ? (
-                    <Link href={`/song/${nextSongSlug}`} passHref>
-                        <Button variant="outline" aria-label="পরবর্তী গান">
-                            <ChevronRight className="h-5 w-5" />
-                        </Button>
-                    </Link>
-                ) : <Button variant="outline" disabled aria-label="পরবর্তী গান (নিষ্ক্রিয়)"><ChevronRight className="h-5 w-5" /></Button>}
+      {/* Main Work Card */}
+      <Card className="border-border/60 shadow-xl overflow-hidden bg-gradient-to-br from-card via-card to-secondary/15">
+        <CardHeader className="pb-4 pt-8 px-6 sm:px-8 border-b border-border/30">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <span className="p-2 rounded-xl bg-primary/10 text-primary">
+                  <Music className="w-6 h-6" />
+                </span>
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {work.subtype || 'বাংলা সংগীত'}
+                </span>
+              </div>
+              <h1 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
+                {work.title_bn}
+              </h1>
+              {work.title_en && (
+                <p className="text-base sm:text-lg text-muted-foreground font-medium italic">
+                  {work.title_en}
+                </p>
+              )}
             </div>
 
-            <Card className="shadow-md">
-                <CardHeader>
-                    <CardTitle className="text-lg text-primary">আরও দেখুন</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-wrap gap-2 justify-center py-3">
-                    <Button variant="outline" size="sm" asChild className="text-xs hover:bg-accent/50 transition-colors">
-                        <Link href="/">
-                            <Home className="mr-1.5 h-3.5 w-3.5" /> 
-                            <span>মূল পাতা</span>
-                        </Link>
-                    </Button>
-                    <Button variant="outline" size="sm" asChild className="text-xs hover:bg-accent/50 transition-colors">
-                        <Link href="/songs">
-                            <ListMusic className="mr-1.5 h-3.5 w-3.5" />
-                            <span>সকল গান</span>
-                        </Link>
-                    </Button>
-                    <Button variant="outline" size="sm" asChild className="text-xs hover:bg-accent/50 transition-colors">
-                        <Link href="/artists">
-                            <UsersIcon className="mr-1.5 h-3.5 w-3.5" />
-                            <span>সকল শিল্পী</span>
-                        </Link>
-                    </Button>
-                    <Button variant="outline" size="sm" asChild className="text-xs hover:bg-accent/50 transition-colors">
-                        <Link href="/lyricists">
-                            <Feather className="mr-1.5 h-3.5 w-3.5" />
-                            <span>সকল গীতিকার</span>
-                        </Link>
-                    </Button>
-                    <Button variant="outline" size="sm" asChild className="text-xs hover:bg-accent/50 transition-colors">
-                        <Link href="/composers">
-                            <Disc3 className="mr-1.5 h-3.5 w-3.5" />
-                            <span>সকল সুরকার</span>
-                        </Link>
-                    </Button>
-                    <Button variant="outline" size="sm" asChild className="text-xs hover:bg-accent/50 transition-colors">
-                        <Link href="/genres">
-                            <Library className="mr-1.5 h-3.5 w-3.5" />
-                            <span>সকল ধরণ</span>
-                        </Link>
-                    </Button>
-                </CardContent>
-            </Card>
-		</div>
-	);
+            <div className="flex flex-wrap gap-2">
+              {(work.genre || []).map((g, idx) => (
+                <Link key={idx} href={`/genres`}>
+                  <Badge variant="secondary" className="px-3 py-1 font-medium hover:bg-accent cursor-pointer transition-colors">
+                    {g}
+                  </Badge>
+                </Link>
+              ))}
+              {work.parjaay?.category && (
+                <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30 px-3 py-1">
+                  পর্যায়: {work.parjaay.category}
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          {/* Credits Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6 pt-6 border-t border-border/40 text-sm">
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-background/50 border border-border/40">
+              <Feather className="w-5 h-5 text-primary/80 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground">গীতিকার</p>
+                <div className="font-semibold text-foreground">
+                  {lyricistNames.length > 0 ? (
+                    lyricistNames.map((l, i) => (
+                      <Link key={i} href={`/artists/${l.id}`} className="hover:text-primary transition-colors">
+                        {l.name}{i < lyricistNames.length - 1 ? ', ' : ''}
+                      </Link>
+                    ))
+                  ) : (
+                    <span>{work.lyricist_name || 'অজানা গীতিকার'}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-background/50 border border-border/40">
+              <Disc3 className="w-5 h-5 text-primary/80 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground">সুরকার</p>
+                <div className="font-semibold text-foreground">
+                  {composerNames.length > 0 ? (
+                    composerNames.map((c, i) => (
+                      <Link key={i} href={`/artists/${c.id}`} className="hover:text-primary transition-colors">
+                        {c.name}{i < composerNames.length - 1 ? ', ' : ''}
+                      </Link>
+                    ))
+                  ) : (
+                    <span>{work.composer_name || 'অজানা সুরকার'}</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 p-3 rounded-lg bg-background/50 border border-border/40">
+              <Calendar className="w-5 h-5 text-primary/80 shrink-0" />
+              <div>
+                <p className="text-xs text-muted-foreground">রচনাকাল / প্রকাশ</p>
+                <p className="font-semibold text-foreground">
+                  {work.year ? `${toBengaliNumerals(work.year)} খ্রিষ্টাব্দ` : 'অজানা সাল'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+
+        {/* Lyrics Section */}
+        <CardContent className="p-6 sm:p-8 space-y-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-xl font-bold text-foreground flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-amber-500" />
+              <span>গানের কথা (Lyrics)</span>
+            </h2>
+            <div className="flex items-center gap-2 text-xs">
+              {isPublicLyrics ? (
+                <Badge variant="outline" className="text-emerald-600 dark:text-emerald-400 border-emerald-500/30 bg-emerald-500/5">
+                  <CheckCircle2 className="w-3 h-3 mr-1" /> উন্মুক্ত (Public Domain)
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-500/30 bg-amber-500/5">
+                  <ShieldAlert className="w-3 h-3 mr-1" /> কপিরাইট সংরক্ষিত
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          {lyrics ? (
+            <div className="relative p-6 sm:p-8 rounded-xl bg-background/80 border border-border/50 shadow-inner">
+              {isPublicLyrics ? (
+                <div className="whitespace-pre-wrap font-serif text-base sm:text-lg leading-relaxed sm:leading-loose text-foreground/90 select-text">
+                  {lyrics.text}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="whitespace-pre-wrap font-serif text-base sm:text-lg leading-relaxed text-foreground/80 italic">
+                    {lyrics.text_preview || lyrics.text.split('\n').slice(0, 3).join('\n')}
+                  </div>
+                  <div className="p-4 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs sm:text-sm text-amber-800 dark:text-amber-300 flex items-start gap-3">
+                    <ShieldAlert className="w-5 h-5 shrink-0 text-amber-500 mt-0.5" />
+                    <div>
+                      <p className="font-semibold">কপিরাইট তথ্য:</p>
+                      <p className="mt-1 text-muted-foreground">
+                        গানটির স্বত্বাধিকার সংশ্লিষ্ট শিল্পী, সুরকার বা প্রকাশনা সংস্থার অধীন। কপিরাইট আইনের বিধান অনুসারে শুধুমাত্র প্রথম অংশের প্রিভিউ প্রদর্শিত হচ্ছে।
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-muted-foreground italic text-center py-6">
+              এই গানের পূর্ণাঙ্গ কথা এখনো সংযুক্ত করা হয়নি। আপনি চাইলে নিচে তথ্য যোগ করতে পারেন।
+            </p>
+          )}
+
+          {/* Recordings Section */}
+          <div className="pt-6 border-t border-border/40">
+            <h3 className="text-lg font-bold text-foreground flex items-center gap-2 mb-4">
+              <Headphones className="w-5 h-5 text-primary" />
+              <span>রেকর্ডিং ও পরিবেশনা ({recordings.length})</span>
+            </h3>
+
+            {recordings.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {recordings.map((rec, i) => (
+                  <div key={rec.id} className="p-4 rounded-xl border border-border/40 bg-card/60 hover:bg-accent/40 transition-colors flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-semibold text-primary">সংস্করণ #{toBengaliNumerals(i + 1)}</span>
+                        <Badge variant="outline" className="text-[10px]">{rec.id}</Badge>
+                      </div>
+                      <p className="font-semibold text-base mt-1 text-foreground">{rec.title}</p>
+                      <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                        <User className="w-3.5 h-3.5" />
+                        শিল্পী: {(rec.artist_names || []).join(', ') || 'বিভিন্ন শিল্পী'}
+                      </p>
+                    </div>
+                    {rec.release_date && (
+                      <p className="text-[11px] text-muted-foreground mt-2">
+                        মুক্তিকাল: {toBengaliNumerals(parseInt(rec.release_date, 10))}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">কোনো নির্দিষ্ট রেকর্ডিং তথ্য পাওয়া যায়নি।</p>
+            )}
+          </div>
+
+          {/* Sources Section */}
+          {sources.length > 0 && (
+            <div className="pt-6 border-t border-border/40">
+              <h3 className="text-base font-bold text-foreground flex items-center gap-2 mb-3">
+                <BookOpen className="w-4 h-4 text-primary" />
+                <span>তথ্যের উৎস ও নির্ভরযোগ্যতা</span>
+              </h3>
+              <div className="space-y-2">
+                {sources.map(src => (
+                  <div key={src.id} className="text-xs p-3 rounded-lg bg-secondary/30 border border-border/30 flex items-center justify-between">
+                    <div>
+                      <p className="font-semibold text-foreground">{src.title}</p>
+                      <p className="text-muted-foreground">
+                        {src.author ? `${src.author} • ` : ''}{src.publisher || ''} {src.year ? `(${toBengaliNumerals(src.year)})` : ''}
+                      </p>
+                    </div>
+                    <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
+                      নির্ভরযোগ্যতা: উচ্চ
+                    </Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Related Works Section */}
+          {relatedWorks.length > 0 && (
+            <div className="pt-6 border-t border-border/40">
+              <h3 className="text-base font-bold text-foreground flex items-center gap-2 mb-3">
+                <Music className="w-4 h-4 text-primary" />
+                <span>সম্পর্কিত গান</span>
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {relatedWorks.map(rw => (
+                  <Link
+                    key={rw.id}
+                    href={`/song/${rw.slug}`}
+                    className="p-3 rounded-lg border border-border/40 bg-card/60 hover:bg-accent/40 hover:border-primary/40 transition-all flex items-center justify-between group/rel"
+                  >
+                    <div className="min-w-0 pr-2">
+                      <p className="font-semibold text-sm group-hover/rel:text-primary transition-colors truncate">{rw.title_bn}</p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        {rw.lyricist_name || ''}{rw.year ? ` • ${toBengaliNumerals(rw.year)}` : ''}
+                      </p>
+                    </div>
+                    <ArrowLeft className="w-3.5 h-3.5 text-muted-foreground rotate-180 group-hover/rel:text-primary group-hover/rel:translate-x-1 transition-all shrink-0" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Revision History & Contribute action */}
+          <div className="pt-6 border-t border-border/40 flex flex-wrap items-center justify-between gap-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-2">
+              <History className="w-4 h-4" />
+              <span>উপাত্ত সংস্করণ: {work.data_origin === 'manual' ? 'যাচাইকৃত ক্যানোনিকাল ডেটা' : 'স্বয়ংক্রিয় সংগৃহীত'}</span>
+            </div>
+            <Link href={`/contribute?target=${work.id}`}>
+              <Button variant="outline" size="sm" className="text-xs hover:bg-primary/10">
+                তথ্য সংশোধন বা যোগ করুন
+              </Button>
+            </Link>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
 }
-    
-    
-
-    
-
-    

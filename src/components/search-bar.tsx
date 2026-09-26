@@ -35,8 +35,8 @@ export default function SearchBar() {
         onChange={(e) => setQuery(e.target.value)}
         aria-label="গান, শিল্পী বা গীতিকার অনুসন্ধান করুন"
       />
-      <Button type="submit" size="sm" className="absolute right-1 top-1/2 h-8 -translate-y-1/2">
-        আমার
+      <Button type="submit" size="sm" className="absolute right-1 top-1/2 h-8 -translate-y-1/2 px-2.5" aria-label="অনুসন্ধান করুন">
+        <Search className="w-4 h-4" />
       </Button>
     </form>
   );

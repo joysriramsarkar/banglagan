@@ -2,8 +2,9 @@ export interface WorkV2 {
   id: string;
   uuid?: string;
   title_bn: string;
-  title_en?: string;
+  title_en?: string; // roman search alias only — never displayed as the song name
   slug: string;
+  alias_slugs?: string[]; // legacy roman/ID links, kept so old URLs still resolve
   language: string;
   type: string;
   subtype?: string;
@@ -41,7 +42,8 @@ export interface ArtistV2 {
   id: string;
   uuid?: string;
   name_bn: string;
-  name_en?: string;
+  name_en?: string; // roman search alias only — never displayed as the artist name
+  slug?: string;
   aliases?: string[];
   type: 'person' | 'group' | 'organization';
   gender?: string | null;
@@ -55,6 +57,8 @@ export interface ArtistV2 {
     wikidata?: string | null;
     spotify?: string | null;
     youtube_music?: string | null;
+    wikipedia_bn?: string | null;
+    wikipedia_en?: string | null;
   };
   source_ids: string[];
   verification_status: string;
@@ -102,7 +106,8 @@ export interface LyricsV2 {
 export interface GenreV2 {
   id: string;
   name_bn: string;
-  name_en?: string;
+  name_en?: string; // roman search alias only — never displayed as the genre name
+  slug?: string;
   category?: string;
   description?: string;
   verification_status: string;

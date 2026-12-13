@@ -3,7 +3,6 @@ import Link from 'next/link';
 import { getAllGenres, getAllWorks } from '@/services/v2-database';
 import { Library, Sparkles, ArrowRight } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { toBengaliNumerals } from '@/lib/utils';
 
 export const revalidate = 3600;
 
@@ -34,14 +33,16 @@ export default async function GenresPage() {
   ]);
 
   // Rabindrasangeet Parjaay list
+  // Counts are intentionally omitted: the dataset has no verified per-parjaay
+  // figures, so numbers here would be guesses.
   const rabindraParjaay = [
-    { name: 'পূজা', desc: 'ভক্তি, আত্মনিবেদন ও আধ্যাত্মিক গান', count: 617 },
-    { name: 'প্রেম', desc: 'প্রণয়, বিরহ, অনুভূতি ও মিলনের গান', count: 395 },
-    { name: 'প্রকৃতি', desc: 'ঋতুভিত্তিক বৈচিত্র্য: বর্ষা, বসন্ত, শরৎ ও শীত', count: 283 },
-    { name: 'স্বদেশ', desc: 'দেশাত্মবোধক ও জাতীয় উদ্দীপনার গান', count: 46 },
-    { name: 'আনুষ্ঠানিক', desc: 'উৎসব, জন্মদিন, বিদায় ও মাঙ্গলিক গান', count: 18 },
-    { name: 'বিচিত্র', desc: 'নানা বিচিত্র ভাব ও স্বাদের গান', count: 58 },
-    { name: 'নৃত্যনাট্য', desc: 'চিত্রাঙ্গদা, চণ্ডালিকা, মায়ার খেলা ও শ্যামা', count: 200 }
+    { name: 'পূজা', desc: 'ভক্তি, আত্মনিবেদন ও আধ্যাত্মিক গান' },
+    { name: 'প্রেম', desc: 'প্রণয়, বিরহ, অনুভূতি ও মিলনের গান' },
+    { name: 'প্রকৃতি', desc: 'ঋতুভিত্তিক বৈচিত্র্য: বর্ষা, বসন্ত, শরৎ ও শীত' },
+    { name: 'স্বদেশ', desc: 'দেশাত্মবোধক ও জাতীয় উদ্দীপনার গান' },
+    { name: 'আনুষ্ঠানিক', desc: 'উৎসব, জন্মদিন, বিদায় ও মাঙ্গলিক গান' },
+    { name: 'বিচিত্র', desc: 'নানা বিচিত্র ভাব ও স্বাদের গান' },
+    { name: 'নৃত্যনাট্য', desc: 'চিত্রাঙ্গদা, চণ্ডালিকা, মায়ার খেলা ও শ্যামা' },
   ];
 
   return (
@@ -89,7 +90,7 @@ export default async function GenresPage() {
                   {p.name} পর্যায়
                 </span>
                 <Badge variant="outline" className="text-xs border-amber-500/30">
-                  প্রায় {toBengaliNumerals(p.count)}টি গান
+                  পর্যায়
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-2 leading-relaxed">
@@ -116,7 +117,7 @@ export default async function GenresPage() {
           {genres.map((genre) => (
             <Link
               key={genre.id}
-              href={`/genres/${genre.id}`}
+              href={`/genres/${encodeURIComponent(genre.slug || genre.id)}`}
               className="p-4 rounded-xl border border-border/50 bg-card hover:bg-accent/40 hover:border-primary/40 transition-all group flex flex-col justify-between"
             >
               <div>

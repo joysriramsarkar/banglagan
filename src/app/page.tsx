@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { toBengaliNumerals } from '@/lib/utils';
+import { artistRoleLabels } from '@/lib/artist-roles';
 
 export const revalidate = 3600;
 
@@ -149,7 +150,7 @@ export default async function HomePage() {
           {featuredWorks.map((work) => (
             <Link
               key={work.id}
-              href={`/song/${work.slug}`}
+              href={`/song/${encodeURIComponent(work.slug)}`}
               className="p-5 rounded-2xl border border-border/50 bg-card hover:bg-accent/40 hover:border-primary/40 transition-all group flex flex-col justify-between shadow-sm hover:shadow-md"
             >
               <div className="space-y-2">
@@ -163,12 +164,6 @@ export default async function HomePage() {
                     </Badge>
                   )}
                 </div>
-
-                {work.title_en && (
-                  <p className="text-xs text-muted-foreground italic line-clamp-1">
-                    {work.title_en}
-                  </p>
-                )}
 
                 <div className="text-xs text-muted-foreground space-y-1 pt-1">
                   <p className="flex items-center gap-1.5">
@@ -212,7 +207,7 @@ export default async function HomePage() {
           {artists.map((artist) => (
             <Link
               key={artist.id}
-              href={`/artists/${artist.id}`}
+              href={`/artists/${encodeURIComponent(artist.slug || artist.id)}`}
               className="p-4 rounded-2xl border border-border/50 bg-card hover:bg-accent/40 hover:border-primary/40 transition-all text-center space-y-3 group"
             >
               <div className="w-16 h-16 mx-auto rounded-2xl bg-primary/10 text-primary flex items-center justify-center group-hover:scale-105 transition-transform overflow-hidden shadow">
@@ -227,8 +222,8 @@ export default async function HomePage() {
                 <p className="font-bold text-sm text-foreground group-hover:text-primary transition-colors line-clamp-1">
                   {artist.name_bn}
                 </p>
-                <p className="text-[11px] text-muted-foreground mt-0.5 capitalize line-clamp-1">
-                  {(artist.roles || []).slice(0, 2).map(r => r === 'singer' ? 'কণ্ঠশিল্পী' : r === 'composer' ? 'সুরকার' : r === 'lyricist' ? 'গীতিকার' : r).join(', ')}
+                <p className="text-[11px] text-muted-foreground mt-0.5 line-clamp-1">
+                  {artistRoleLabels(artist.roles, 2).join(', ') || 'শিল্পী'}
                 </p>
               </div>
             </Link>

@@ -126,7 +126,7 @@ export default function SearchPage() {
           {works.map((work) => (
             <Link
               key={work.id}
-              href={`/song/${work.slug}`}
+              href={`/song/${encodeURIComponent(work.slug)}`}
               className="p-4 rounded-2xl border border-border/50 bg-card hover:bg-accent/40 hover:border-primary/40 transition-all group flex items-center justify-between"
             >
               <div className="space-y-1.5 min-w-0 pr-3">
@@ -140,12 +140,6 @@ export default function SearchPage() {
                     </span>
                   )}
                 </div>
-
-                {work.title_en && (
-                  <p className="text-xs text-muted-foreground italic truncate">
-                    {work.title_en}
-                  </p>
-                )}
 
                 <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground pt-1">
                   <span>গীতিকার: {work.lyricist_name || 'অজানা'}</span>

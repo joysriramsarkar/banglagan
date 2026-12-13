@@ -1,7 +1,14 @@
 
 import type {NextConfig} from 'next';
 
+// The parent folder also has a package.json/package-lock.json (a small sync
+// helper). Pin the workspace root so Next/Turbopack does not infer it as the
+// project root and watch/trace files outside this app.
+const projectRoot = process.cwd();
+
 const nextConfig: NextConfig = {
+  turbopack: { root: projectRoot },
+  outputFileTracingRoot: projectRoot,
   /* config options here */
   // typescript: {
   //   ignoreBuildErrors: true, // Temporarily removed
@@ -19,11 +26,6 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // Optional: If you decide to use actual Bengali characters in URLs (not recommended for slugs generally)
-  // i18n: {
-  //   locales: ['en', 'bn'], // Add 'bn' for Bengali
-  //   defaultLocale: 'en', // Or 'bn' if preferred
-  // },
 };
 
 export default nextConfig;

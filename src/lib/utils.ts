@@ -165,17 +165,179 @@ export function cleanLyricsForDisplay(text: string | undefined | null): string {
 }
 
 /**
- * Creates a URL-friendly slug. For debugging, it will now ONLY use the uniqueId.
- * @param title The song title (original) - currently unused for slug.
- * @param artist The song artist (original) - currently unused for slug.
- * @param uniqueId A unique identifier for the song (string or number).
- * @returns A string suitable for use in a URL path segment, already lowercased.
+ * Creates a Bengali-only URL slug. Words are joined with underscores so the
+ * link itself reads like the Bengali name, e.g. `রবীন্দ্রনাথ_ঠাকুর`.
+ * Non-Bengali characters (punctuation, latin letters, etc.) are treated as
+ * separators and removed.
+ */
+export const bengaliUrlSlug = (text: string | undefined | null): string => {
+  if (!text || typeof text !== 'string') return '';
+  const normalized = text.normalize('NFC').trim();
+  if (!normalized) return '';
+  return normalized
+    .replace(/[^\u0980-\u09FF0-9]+/gu, '_')
+    .replace(/_+/g, '_')
+    .replace(/^_+|_+$/g, '');
+};
+
+/**
+ * Bengali → Latin phonetic transliteration used ONLY for search aliases.
+ * Nothing produced here is ever shown as a song/artist name on the site.
+ */
+const ROMAN_CONSONANTS: Record<string, string> = {
+  'ক': 'k', 'খ': 'kh', 'গ': 'g', 'ঘ': 'gh', 'ঙ': 'ng',
+  'চ': 'ch', 'ছ': 'ch', 'জ': 'j', 'ঝ': 'jh', 'ঞ': 'n',
+  'ট': 't', 'ঠ': 'th', 'ড': 'd', 'ঢ': 'dh', 'ণ': 'n',
+  'ত': 't', 'থ': 'th', 'দ': 'd', 'ধ': 'dh', 'ন': 'n',
+  'প': 'p', 'ফ': 'ph', 'ব': 'b', 'ভ': 'bh', 'ম': 'm',
+  'য': 'j', 'র': 'r', 'ল': 'l', 'শ': 'sh', 'ষ': 'sh',
+  'স': 's', 'হ': 'h', 'য়': 'y', 'ড়': 'r', 'ঢ়': 'r',
+};
+
+const ROMAN_VOWELS: Record<string, string> = {
+  'অ': 'a', 'আ': 'a', 'ই': 'i', 'ঈ': 'i', 'উ': 'u', 'ঊ': 'u',
+  'এ': 'e', 'ঐ': 'ai', 'ও': 'o', 'ঔ': 'au',
+};
+
+const ROMAN_SIGNS: Record<string, string> = {
+  'া': 'a', 'ি': 'i', 'ী': 'i', 'ু': 'u', 'ূ': 'u', 'ে': 'e',
+  'ৈ': 'ai', 'ো': 'o', 'ৌ': 'au', 'ৃ': 'ri',
+  'ং': 'ng', 'ঃ': 'h', 'ঁ': 'n',
+};
+
+const BENGALI_DIGITS: Record<string, string> = {
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+  '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+};
+
+// Placeholder for the inherent "a" of a consonant. It is stripped at the end
+// of a word so `আমার` → `amar` (not `amara`), while `বাংলা` → `bangla`.
+const INHERENT_A = '\u0001';
+
+// `ড়`, `ঢ়` and `য়` are often stored as a base letter plus a nukta (়).
+function romanConsonantAt(chars: string[], index: number): { base: string; extra: number } | null {
+  const ch = chars[index];
+  if (!ch) return null;
+  if (chars[index + 1] === '়') {
+    if (ch === 'য') return { base: 'y', extra: 1 };
+    if (ch === 'ড' || ch === 'ঢ') return { base: 'r', extra: 1 };
+  }
+  return ROMAN_CONSONANTS[ch] ? { base: ROMAN_CONSONANTS[ch], extra: 0 } : null;
+}
+
+export const romanizeBengaliForSearch = (
+  text: string | undefined | null,
+  options?: { aAsO?: boolean }
+): string => {
+  if (!text || typeof text !== 'string') return '';
+  const chars = Array.from(text.normalize('NFC'));
+  let out = '';
+
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+
+    const consonant = romanConsonantAt(chars, i);
+    if (consonant) {
+      const { base, extra } = consonant;
+      i += extra;
+      const next = chars[i + 1];
+
+      if (next === '্') {
+        // Conjunct: drop the inherent vowel and join the next consonant.
+        out += base;
+        i++;
+        const following = romanConsonantAt(chars, i + 1);
+        if (following) {
+          out += following.base;
+          i += 1 + following.extra;
+        }
+        continue;
+      }
+
+      if (next && ROMAN_SIGNS[next] !== undefined) {
+        out += base + ROMAN_SIGNS[next];
+        i++;
+      } else {
+        out += base + INHERENT_A;
+      }
+      continue;
+    }
+
+    if (ch === 'অ' && options?.aAsO) {
+      out += 'o';
+      continue;
+    }
+    if (ROMAN_VOWELS[ch] !== undefined) {
+      out += ROMAN_VOWELS[ch];
+      continue;
+    }
+    if (ROMAN_SIGNS[ch] !== undefined) {
+      out += ROMAN_SIGNS[ch];
+      continue;
+    }
+    if (ch === '্') continue;
+    if (BENGALI_DIGITS[ch] !== undefined) {
+      out += BENGALI_DIGITS[ch];
+      continue;
+    }
+    if (/[a-z]/i.test(ch)) {
+      out += ch.toLowerCase();
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      out += ' ';
+      continue;
+    }
+  }
+
+  return out
+    .replace(new RegExp(`${INHERENT_A}(?=\\s|$)`, 'g'), '')
+    .replace(new RegExp(INHERENT_A, 'g'), 'a')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
+/** Common roman typing variants (Bengali অ is often typed as "a" or "o"). */
+export const romanVariantsForSearch = (text: string | undefined | null): string[] => {
+  if (!text || !text.trim()) return [];
+  return Array.from(new Set([
+    romanizeBengaliForSearch(text),
+    romanizeBengaliForSearch(text, { aAsO: true }),
+  ].filter(Boolean)));
+};
+
+/** Decodes a Next.js dynamic route param (non-ASCII params may arrive encoded). */
+export const decodeSlugParam = (value: string): string => {
+  if (!value) return '';
+  let decoded = value;
+  try {
+    decoded = decodeURIComponent(value);
+  } catch {
+    // Already decoded
+  }
+  return decoded.normalize('NFC').trim().replace(/\s+/g, '_').toLowerCase();
+};
+
+/** Normalizes a search query for matching (keeps Bengali and Latin letters). */
+export const normalizeSearchQuery = (query: string): string => {
+  if (!query || typeof query !== 'string') return '';
+  return query
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+};
+
+/**
+ * Creates a URL-friendly slug from the display name. Kept for the legacy
+ * song database; all v2 links are generated with `bengaliUrlSlug`.
  */
 export const createSlug = (title?: string, artist?: string, uniqueId?: string | number): string => {
-  // For debugging purposes, the slug will ONLY be the string representation of uniqueId, lowercased.
-  // This bypasses any issues with cleaning title/artist strings for slug generation.
+  const fromTitle = bengaliUrlSlug(title);
+  if (fromTitle) return fromTitle;
   const idStr = String(uniqueId || `fallback-id-${Date.now()}`);
-  return idStr.toLowerCase();
+  return bengaliUrlSlug(idStr) || idStr.toLowerCase();
 };
 
 

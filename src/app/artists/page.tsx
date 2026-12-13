@@ -4,6 +4,7 @@ import { getAllArtists } from '@/services/v2-database';
 import { Card, CardContent } from '@/components/ui/card';
 import { Users, User, ArrowRight } from 'lucide-react';
 import { toBengaliNumerals } from '@/lib/utils';
+import { artistRoleLabels } from '@/lib/artist-roles';
 import { Badge } from '@/components/ui/badge';
 
 export const revalidate = 3600;
@@ -39,7 +40,7 @@ export default async function ArtistsPage() {
         {artists.map((artist) => (
           <Link
             key={artist.id}
-            href={`/artists/${artist.id}`}
+            href={`/artists/${encodeURIComponent(artist.slug || artist.id)}`}
             className="group p-4 rounded-2xl border border-border/50 bg-card hover:bg-accent/40 hover:border-primary/40 transition-all shadow-sm hover:shadow-md flex items-center gap-3.5"
           >
             <div className="w-12 h-12 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform overflow-hidden">
@@ -55,15 +56,8 @@ export default async function ArtistsPage() {
                 {artist.name_bn}
               </p>
               <p className="text-xs text-muted-foreground truncate">
-                {artist.name_en || (artist.roles || []).join(', ')}
+                {artistRoleLabels(artist.roles, 2).join(', ') || 'শিল্পী'}
               </p>
-              <div className="flex gap-1 mt-1">
-                {(artist.roles || []).slice(0, 2).map((r, i) => (
-                  <span key={i} className="text-[10px] px-1.5 py-0.5 rounded bg-secondary/80 text-muted-foreground">
-                    {r === 'singer' ? 'কণ্ঠ' : r === 'composer' ? 'সুর' : r === 'lyricist' ? 'গীত' : r}
-                  </span>
-                ))}
-              </div>
             </div>
             <ArrowRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />
           </Link>

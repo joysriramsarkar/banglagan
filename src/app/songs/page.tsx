@@ -3,7 +3,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Music, ArrowRight, Sparkles } from 'lucide-react';
-import { toBengaliNumerals } from '@/lib/utils';
+import { normalizeSearchQuery, romanVariantsForSearch, toBengaliNumerals } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,14 +38,22 @@ export default function AllSongsPage() {
       return;
     }
 
-    const term = searchTerm.toLowerCase();
-    const filtered = works.filter(w => 
-      w.title_bn.toLowerCase().includes(term) ||
-      (w.title_en || '').toLowerCase().includes(term) ||
-      (w.lyricist_name || '').toLowerCase().includes(term) ||
-      (w.composer_name || '').toLowerCase().includes(term) ||
-      (w.genre || []).some(g => g.toLowerCase().includes(term))
-    );
+    const term = normalizeSearchQuery(searchTerm);
+    const tokens = term.split(/\s+/).filter(Boolean);
+    const filtered = works.filter(w => {
+      // Roman aliases stay searchable but are never shown as the song name.
+      const searchable = [
+        w.title_bn,
+        w.title_en || '',
+        w.lyricist_name || '',
+        w.composer_name || '',
+        ...(w.genre || []),
+        ...romanVariantsForSearch(w.title_bn),
+        ...romanVariantsForSearch(w.lyricist_name || ''),
+        ...romanVariantsForSearch(w.composer_name || ''),
+      ].map(v => normalizeSearchQuery(v)).join(' ');
+      return tokens.every(t => searchable.includes(t));
+    });
     setFilteredWorks(filtered);
     setCurrentPage(1);
   }, [searchTerm, works]);
@@ -101,7 +109,7 @@ export default function AllSongsPage() {
           {paginatedWorks.map((work) => (
             <Link
               key={work.id}
-              href={`/song/${work.slug}`}
+              href={`/song/${encodeURIComponent(work.slug)}`}
               className="p-4 rounded-2xl border border-border/50 bg-card hover:bg-accent/40 hover:border-primary/40 transition-all group flex flex-col justify-between"
             >
               <div>

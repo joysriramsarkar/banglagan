@@ -1859,7 +1859,7 @@ function processAllSongsData(): Song[] {
 
   const initialSongs: Song[] = Array.from(uniqueSongsMap.values()).map((rawSongData, index) => {
     const id = rawSongData.id || `gen-${index + 1}-${Date.now()}`;
-    const slug = createSlug(undefined, undefined, id);
+    const slug = createSlug(rawSongData.title, undefined, id);
     const displayTitle = cleanDisplayString(rawSongData.title) || 'শিরোনামহীন';
     let displayArtist = cleanDisplayString(rawSongData.artist) || 'বিভিন্ন শিল্পী';
     if (displayArtist?.toLowerCase() === 'বিভিন্ন বাউল') {
@@ -1951,7 +1951,7 @@ function addPlaceholderSongsForMissingLyricists(songsArray: Song[]) {
       const placeholderTitle = `${displayLyricist} এর একটি গান (স্থানধারক)`;
       const placeholderArtist = 'বিভিন্ন শিল্পী';
       const placeholderComposer = 'অজানা সুরকার';
-      const placeholderSlug = createSlug(undefined, undefined, placeholderId);
+      const placeholderSlug = createSlug(placeholderTitle, undefined, placeholderId);
 
       const placeholderSong: Song = {
         id: placeholderId,

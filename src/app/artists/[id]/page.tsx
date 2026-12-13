@@ -1,12 +1,13 @@
 import React from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { getArtistById, getWorksByArtist, getSourcesForEntity, getSingerWorks } from '@/services/v2-database';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { User, Music, Disc3, Feather, ExternalLink, ArrowLeft, BookOpen, CheckCircle, Calendar } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { toBengaliNumerals } from '@/lib/utils';
+import { decodeSlugParam, toBengaliNumerals } from '@/lib/utils';
+import { artistRoleLabel } from '@/lib/artist-roles';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,8 +18,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
     return { title: 'শিল্পী পাওয়া যায়নি - বাংলা গান' };
   }
   return {
-    title: `${artist.name_bn} (${artist.name_en || ''}) - জীবনী, গান ও সুর | বাংলা গান`,
+    title: `${artist.name_bn} - জীবনী, গান ও সুর | বাংলা গান`,
     description: `${artist.name_bn}-এর রচিত, সুরারোপিত এবং পরিবেশিত বাংলা গানের তালিকা ও বিস্তারিত তথ্য।`,
+    alternates: { canonical: `/artists/${encodeURIComponent(artist.slug || artist.id)}` },
   };
 }
 
@@ -28,6 +30,12 @@ export default async function ArtistProfilePage({ params }: { params: Promise<{ 
 
   if (!artist) {
     notFound();
+  }
+
+  // Old ID/name links keep working but canonicalize to the Bengali slug.
+  // Compare decoded values to avoid a self-redirect loop on Bengali URLs.
+  if (decodeSlugParam(id) !== (artist.slug || artist.id).toLowerCase()) {
+    redirect(`/artists/${encodeURIComponent(artist.slug || artist.id)}`);
   }
 
   const [works, sources, singerWorks] = await Promise.all([
@@ -64,28 +72,29 @@ export default async function ArtistProfilePage({ params }: { params: Promise<{ 
 
             <div className="space-y-2 flex-grow">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline" className="text-xs border-primary/30 text-primary">
-                  {artist.id}
-                </Badge>
-                <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs">
-                  <CheckCircle className="w-3 h-3 mr-1" /> যাচাইকৃত প্রোফাইল
-                </Badge>
+                {artist.verification_status === 'verified' && (
+                  <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 text-xs">
+                    <CheckCircle className="w-3 h-3 mr-1" /> যাচাইকৃত প্রোফাইল
+                  </Badge>
+                )}
               </div>
 
               <h1 className="text-3xl sm:text-4xl font-extrabold text-foreground">
                 {artist.name_bn}
               </h1>
-              {artist.name_en && (
-                <p className="text-base sm:text-lg text-muted-foreground font-medium italic">
-                  {artist.name_en}
+              {(artist.birth_date || artist.death_date) && (
+                <p className="text-sm text-muted-foreground">
+                  {artist.birth_date && `জন্ম ${toBengaliNumerals(artist.birth_date.slice(0, 4))}`}
+                  {artist.birth_date && artist.death_date && ' • '}
+                  {artist.death_date && `মৃত্যু ${toBengaliNumerals(artist.death_date.slice(0, 4))}`}
                 </p>
               )}
 
               {/* Roles */}
               <div className="flex flex-wrap gap-1.5 pt-2">
                 {(artist.roles || []).map((r, idx) => (
-                  <Badge key={idx} variant="secondary" className="capitalize text-xs">
-                    {r === 'singer' ? 'কণ্ঠশিল্পী' : r === 'composer' ? 'সুরকার' : r === 'lyricist' ? 'গীতিকার' : r === 'poet' ? 'কবি' : r}
+                  <Badge key={idx} variant="secondary" className="text-xs">
+                    {artistRoleLabel(r)}
                   </Badge>
                 ))}
               </div>
@@ -103,6 +112,26 @@ export default async function ArtistProfilePage({ params }: { params: Promise<{ 
                   className="inline-flex items-center gap-1 px-3 py-1 text-xs rounded-lg border border-border/50 bg-secondary/40 hover:bg-accent transition-colors"
                 >
                   <ExternalLink className="w-3 h-3" /> Wikidata ({artist.external_ids.wikidata})
+                </a>
+              )}
+              {artist.external_ids.wikipedia_bn && (
+                <a
+                  href={artist.external_ids.wikipedia_bn}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs rounded-lg border border-border/50 bg-secondary/40 hover:bg-accent transition-colors"
+                >
+                  <ExternalLink className="w-3 h-3" /> উইকিপিডিয়া (বাংলা)
+                </a>
+              )}
+              {artist.external_ids.wikipedia_en && (
+                <a
+                  href={artist.external_ids.wikipedia_en}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-3 py-1 text-xs rounded-lg border border-border/50 bg-secondary/40 hover:bg-accent transition-colors"
+                >
+                  <ExternalLink className="w-3 h-3" /> Wikipedia (English)
                 </a>
               )}
               {artist.external_ids.musicbrainz && (
@@ -171,7 +200,7 @@ export default async function ArtistProfilePage({ params }: { params: Promise<{ 
                     {singerWorks.slice(0, 40).map(w => (
                       <Link
                         key={w.id}
-                        href={`/song/${w.slug}`}
+                        href={`/song/${encodeURIComponent(w.slug)}`}
                         className="p-3.5 rounded-xl border border-border/40 bg-card hover:bg-accent/50 transition-colors flex items-center justify-between group"
                       >
                         <div className="space-y-0.5">
@@ -192,7 +221,7 @@ export default async function ArtistProfilePage({ params }: { params: Promise<{ 
                   {lyricistWorks.slice(0, 40).map(w => (
                     <Link
                       key={w.id}
-                      href={`/song/${w.slug}`}
+                      href={`/song/${encodeURIComponent(w.slug)}`}
                       className="p-3.5 rounded-xl border border-border/40 bg-card hover:bg-accent/50 transition-colors flex items-center justify-between group"
                     >
                       <div className="space-y-0.5">
@@ -212,7 +241,7 @@ export default async function ArtistProfilePage({ params }: { params: Promise<{ 
                   {composerWorks.slice(0, 40).map(w => (
                     <Link
                       key={w.id}
-                      href={`/song/${w.slug}`}
+                      href={`/song/${encodeURIComponent(w.slug)}`}
                       className="p-3.5 rounded-xl border border-border/40 bg-card hover:bg-accent/50 transition-colors flex items-center justify-between group"
                     >
                       <div className="space-y-0.5">
@@ -232,7 +261,7 @@ export default async function ArtistProfilePage({ params }: { params: Promise<{ 
                   {works.slice(0, 50).map(w => (
                     <Link
                       key={w.id}
-                      href={`/song/${w.slug}`}
+                      href={`/song/${encodeURIComponent(w.slug)}`}
                       className="p-3.5 rounded-xl border border-border/40 bg-card hover:bg-accent/50 transition-colors flex items-center justify-between group"
                     >
                       <div className="space-y-0.5">

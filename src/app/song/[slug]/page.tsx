@@ -1,5 +1,5 @@
 import React from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
 import { 
   getWorkBySlug, 
@@ -15,7 +15,7 @@ import {
   Music, User, Disc3, Tag, Calendar, Feather, ShieldAlert, 
   Share2, ArrowLeft, History, BookOpen, ExternalLink, Headphones, Sparkles, CheckCircle2
 } from 'lucide-react';
-import { toBengaliNumerals } from '@/lib/utils';
+import { decodeSlugParam, toBengaliNumerals } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
@@ -29,8 +29,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     return { title: 'গান পাওয়া যায়নি - বাংলা গান' };
   }
   return {
-    title: `${work.title_bn} (${work.title_en || ''}) - গানের কথা ও তথ্য | বাংলা গান`,
+    title: `${work.title_bn} - গানের কথা ও তথ্য | বাংলা গান`,
     description: `${work.title_bn} গানের কথা, সুরকার, গীতিকার, রেকর্ডিং এবং ঐতিহাসিক তথ্য।`,
+    alternates: { canonical: `/song/${encodeURIComponent(work.slug)}` },
   };
 }
 
@@ -40,6 +41,12 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
 
   if (!work) {
     notFound();
+  }
+
+  // Old roman/ID links keep working but are redirected to the Bengali URL.
+  // Compare decoded values: Next.js may hand over an encoded non-ASCII param.
+  if (decodeSlugParam(slug) !== work.slug.toLowerCase()) {
+    redirect(`/song/${encodeURIComponent(work.slug)}`);
   }
 
   const [recordings, lyrics, sources, allArtists, relatedWorks] = await Promise.all([
@@ -54,11 +61,13 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
 
   const lyricistNames = (work.lyricist || []).map(id => ({
     id,
+    slug: artistsById.get(id)?.slug || id,
     name: artistsById.get(id)?.name_bn || work.lyricist_name || 'অজানা গীতিকার'
   }));
 
   const composerNames = (work.composer || []).map(id => ({
     id,
+    slug: artistsById.get(id)?.slug || id,
     name: artistsById.get(id)?.name_bn || work.composer_name || 'অজানা সুরকার'
   }));
 
@@ -73,7 +82,7 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
           সকল গানের তালিকা
         </Link>
         <Badge variant="outline" className="text-xs px-3 py-1 border-primary/30 text-primary">
-          ID: {work.id}
+          {work.subtype || 'বাংলা সংগীত'}
         </Badge>
       </div>
 
@@ -93,11 +102,6 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
               <h1 className="text-3xl sm:text-4xl font-extrabold text-foreground tracking-tight">
                 {work.title_bn}
               </h1>
-              {work.title_en && (
-                <p className="text-base sm:text-lg text-muted-foreground font-medium italic">
-                  {work.title_en}
-                </p>
-              )}
             </div>
 
             <div className="flex flex-wrap gap-2">
@@ -125,7 +129,7 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
                 <div className="font-semibold text-foreground">
                   {lyricistNames.length > 0 ? (
                     lyricistNames.map((l, i) => (
-                      <Link key={i} href={`/artists/${l.id}`} className="hover:text-primary transition-colors">
+                      <Link key={i} href={`/artists/${encodeURIComponent(l.slug || l.id)}`} className="hover:text-primary transition-colors">
                         {l.name}{i < lyricistNames.length - 1 ? ', ' : ''}
                       </Link>
                     ))
@@ -143,7 +147,7 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
                 <div className="font-semibold text-foreground">
                   {composerNames.length > 0 ? (
                     composerNames.map((c, i) => (
-                      <Link key={i} href={`/artists/${c.id}`} className="hover:text-primary transition-colors">
+                      <Link key={i} href={`/artists/${encodeURIComponent(c.slug || c.id)}`} className="hover:text-primary transition-colors">
                         {c.name}{i < composerNames.length - 1 ? ', ' : ''}
                       </Link>
                     ))
@@ -159,7 +163,7 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
               <div>
                 <p className="text-xs text-muted-foreground">রচনাকাল / প্রকাশ</p>
                 <p className="font-semibold text-foreground">
-                  {work.year ? `${toBengaliNumerals(work.year)} খ্রিষ্টাব্দ` : 'অজানা সাল'}
+                  {work.year ? `${toBengaliNumerals(work.year)} খ্রিষ্টাব্দ` : 'সাল জানা যায়নি'}
                 </p>
               </div>
             </div>
@@ -229,7 +233,6 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
                     <div>
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-semibold text-primary">সংস্করণ #{toBengaliNumerals(i + 1)}</span>
-                        <Badge variant="outline" className="text-[10px]">{rec.id}</Badge>
                       </div>
                       <p className="font-semibold text-base mt-1 text-foreground">{rec.title}</p>
                       <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
@@ -237,11 +240,6 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
                         শিল্পী: {(rec.artist_names || []).join(', ') || 'বিভিন্ন শিল্পী'}
                       </p>
                     </div>
-                    {rec.release_date && (
-                      <p className="text-[11px] text-muted-foreground mt-2">
-                        মুক্তিকাল: {toBengaliNumerals(parseInt(rec.release_date, 10))}
-                      </p>
-                    )}
                   </div>
                 ))}
               </div>
@@ -267,7 +265,7 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
                       </p>
                     </div>
                     <Badge variant="outline" className="text-[10px] border-emerald-500/40 text-emerald-600 dark:text-emerald-400">
-                      নির্ভরযোগ্যতা: উচ্চ
+                      নির্ভরযোগ্যতা: {src.reliability === 'high' ? 'উচ্চ' : src.reliability === 'medium' ? 'মধ্যম' : 'কম'}
                     </Badge>
                   </div>
                 ))}
@@ -286,7 +284,7 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
                 {relatedWorks.map(rw => (
                   <Link
                     key={rw.id}
-                    href={`/song/${rw.slug}`}
+                    href={`/song/${encodeURIComponent(rw.slug)}`}
                     className="p-3 rounded-lg border border-border/40 bg-card/60 hover:bg-accent/40 hover:border-primary/40 transition-all flex items-center justify-between group/rel"
                   >
                     <div className="min-w-0 pr-2">
@@ -308,7 +306,7 @@ export default async function SongDetailPage({ params }: { params: Promise<{ slu
               <History className="w-4 h-4" />
               <span>উপাত্ত সংস্করণ: {work.data_origin === 'manual' ? 'যাচাইকৃত ক্যানোনিকাল ডেটা' : 'স্বয়ংক্রিয় সংগৃহীত'}</span>
             </div>
-            <Link href={`/contribute?target=${work.id}`}>
+            <Link href={`/contribute?target=${encodeURIComponent(work.slug)}`}>
               <Button variant="outline" size="sm" className="text-xs hover:bg-primary/10">
                 তথ্য সংশোধন বা যোগ করুন
               </Button>

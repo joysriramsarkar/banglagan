@@ -37,9 +37,18 @@ export default async function TimelinePage() {
         <p className="text-muted-foreground text-sm sm:text-base">
           ঊনবিংশ শতাব্দীর পঞ্চকবির স্বর্ণযুগ থেকে স্বাধীন বাংলা বেতার কেন্দ্র ও সমকালীন আধুনিক গান পর্যন্ত সংগীতধারা
         </p>
+        <p className="text-xs text-muted-foreground">
+          এখানে শুধু সেইসব গান দেখানো হয় যেগুলোর সাল নির্ভরযোগ্য উৎস থেকে যাচাই করা যেছে। বাকি গানের সাল এখনো অনিশ্চিত।
+        </p>
       </div>
 
       {/* Timeline Stream */}
+      {sortedDecades.length === 0 ? (
+        <div className="text-center py-16 rounded-2xl border border-border/40 bg-secondary/10 text-muted-foreground">
+          <Sparkles className="w-10 h-10 mx-auto mb-3 opacity-30" />
+          <p className="text-sm">এখনো যাচাইকৃত সালসহ কোনো গান যোগ করা হয়নি।</p>
+        </div>
+      ) : (
       <div className="relative border-l-2 border-primary/20 ml-4 sm:ml-8 space-y-12 pl-6 sm:pl-8">
         {sortedDecades.map(([decade, songs]) => (
           <div key={decade} className="relative group">
@@ -61,7 +70,7 @@ export default async function TimelinePage() {
                 {songs.map((song) => (
                   <Link
                     key={song.id}
-                    href={`/song/${song.slug}`}
+                    href={`/song/${encodeURIComponent(song.slug)}`}
                     className="p-4 rounded-xl border border-border/50 bg-card/70 hover:bg-accent/40 hover:border-primary/40 transition-all flex items-center justify-between group/card"
                   >
                     <div className="space-y-1 min-w-0 pr-2">
@@ -83,6 +92,7 @@ export default async function TimelinePage() {
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }

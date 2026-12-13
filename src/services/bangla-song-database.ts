@@ -3,7 +3,7 @@
 
 import { getProcessedMockSongs } from '@/data/all-songs';
 import type { Song } from '@/types/song';
-import { cleanString as cleanStringForSlugProcessing, cleanDisplayString } from '@/lib/utils';
+import { cleanString as cleanStringForSlugProcessing, cleanDisplayString, normalizeSearchQuery, romanVariantsForSearch } from '@/lib/utils';
 
 export { type Song };
 
@@ -56,7 +56,9 @@ export async function searchSongs(searchQuery: string): Promise<Song[]> {
       songLyricistSlug,
       songComposerSlug,
       songGenreSlug,
-    ].join(' '); 
+      ...romanVariantsForSearch(song.originalTitle),
+      ...romanVariantsForSearch(song.originalLyricist),
+    ].map(v => normalizeSearchQuery(v)).join(' ');
 
     if (queryTokens.every(token => songContentForTokenMatching.includes(token))) {
       return true;

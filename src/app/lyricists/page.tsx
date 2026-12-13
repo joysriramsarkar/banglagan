@@ -46,7 +46,7 @@ export default async function LyricistsPage() {
         {lyricists.map((artist) => (
           <Link
             key={artist.id}
-            href={`/artists/${artist.id}`}
+            href={`/artists/${encodeURIComponent(artist.slug || artist.id)}`}
             className="group p-4 rounded-2xl border border-border/50 bg-card hover:bg-accent/40 hover:border-primary/40 transition-all shadow-sm hover:shadow-md flex items-center gap-3.5"
           >
             <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform">
@@ -57,7 +57,7 @@ export default async function LyricistsPage() {
                 {artist.name_bn}
               </p>
               <p className="text-xs text-muted-foreground truncate">
-                {artist.name_en || 'গীতিকার'}
+                {'গীতিকার'}
               </p>
             </div>
             <ArrowRight className="w-4 h-4 text-muted-foreground opacity-0 group-hover:opacity-100 group-hover:translate-x-1 transition-all" />

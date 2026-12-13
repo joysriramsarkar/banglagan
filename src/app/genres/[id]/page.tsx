@@ -1,11 +1,11 @@
 import React from 'react';
 import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { getAllGenres, getAllWorks, getAllArtists } from '@/services/v2-database';
+import { notFound, redirect } from 'next/navigation';
+import { getGenreById, getAllWorks, getAllArtists } from '@/services/v2-database';
 import { Library, Music, User, ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import { toBengaliNumerals } from '@/lib/utils';
+import { decodeSlugParam, toBengaliNumerals } from '@/lib/utils';
 
 export const revalidate = 3600;
 
@@ -24,29 +24,32 @@ const categoryBengali: Record<string, string> = {
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const genres = await getAllGenres();
-  const genre = genres.find(g => g.id === id);
+  const genre = await getGenreById(id);
   if (!genre) {
     return { title: 'ঘরানা পাওয়া যায়নি - বাংলা গান' };
   }
   return {
     title: `${genre.name_bn} — বাংলা গান সংগীত জ্ঞানভাণ্ডার`,
     description: genre.description || `${genre.name_bn} ঘরানার গান, শিল্পী ও ইতিহাস।`,
+    alternates: { canonical: `/genres/${encodeURIComponent(genre.slug || genre.id)}` },
   };
 }
 
 export default async function GenreDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const [genres, allWorks, allArtists] = await Promise.all([
-    getAllGenres(),
+  const [genre, allWorks, allArtists] = await Promise.all([
+    getGenreById(id),
     getAllWorks(),
     getAllArtists()
   ]);
 
-  const genre = genres.find(g => g.id === id);
   if (!genre) {
     notFound();
+  }
+
+  if (decodeSlugParam(id) !== (genre.slug || genre.id).toLowerCase()) {
+    redirect(`/genres/${encodeURIComponent(genre.slug || genre.id)}`);
   }
 
   // Find works that belong to this genre
@@ -98,9 +101,6 @@ export default async function GenreDetailPage({ params }: { params: Promise<{ id
             <h1 className="text-4xl sm:text-5xl font-extrabold text-foreground tracking-tight">
               {genre.name_bn}
             </h1>
-            {genre.name_en && (
-              <p className="text-base text-muted-foreground italic">{genre.name_en}</p>
-            )}
             {genre.description && (
               <p className="text-sm sm:text-base text-muted-foreground mt-2 max-w-xl leading-relaxed">
                 {genre.description}
@@ -154,7 +154,7 @@ export default async function GenreDetailPage({ params }: { params: Promise<{ id
             {genreArtists.map(artist => (
               <Link
                 key={artist.id}
-                href={`/artists/${artist.id}`}
+                href={`/artists/${encodeURIComponent(artist.slug || artist.id)}`}
                 className="px-3 py-1.5 rounded-full border border-border/50 bg-card hover:bg-accent/50 hover:border-primary/40 transition-all text-sm font-medium flex items-center gap-1.5"
               >
                 <User className="w-3.5 h-3.5 text-muted-foreground" />
@@ -182,7 +182,7 @@ export default async function GenreDetailPage({ params }: { params: Promise<{ id
             {genreWorks.slice(0, 60).map((work) => (
               <Link
                 key={work.id}
-                href={`/song/${work.slug}`}
+                href={`/song/${encodeURIComponent(work.slug)}`}
                 className="p-4 rounded-xl border border-border/50 bg-card hover:bg-accent/40 hover:border-primary/40 transition-all group flex items-center justify-between"
               >
                 <div className="space-y-1 min-w-0 pr-2">

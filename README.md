@@ -8,37 +8,40 @@
 - **শিল্পী, সুরকার, গীতিকার** — আলাদা প্রোফাইল ও তাদের কাজ।
 - **ঘরানা** — ঘরানা অনুযায়ী গান দেখার সুবিধা।
 - **সময়রেখা** — বাংলা গানের ইতিহাস-ভিত্তিক সময়রেখা।
-- **অনুসন্ধান** — ইনডেক্সড সার্চ (`src/data/v2/search-index.json`)।
-- **অবদান** — নতুন গান/তথ্য জমা দেওয়ার ফর্ম।
+- **অনুসন্ধান** — ডেটাবেসের `search_documents` ও `pg_trgm` দিয়ে ইনডেক্সড সার্চ। বাংলা নাম ও রোমান লিপ্যন্তর (যেমন `okarne okale mor`) দিয়ে খোঁজা যায়; রোমান অ্যালিয়াস শুধু মিলানোর জন্য ব্যবহৃত হয়, নাম হিসেবে দেখানো হয় না।
+- **বাংলা ইউআরএল** — গান, শিল্পী ও ঘরানার লিঙ্কে আইডির বদলে বাংলা নাম ব্যবহৃত হয় (যেমন `/artists/রবীন্দ্রনাথ_ঠাকুর`)। পুরনো রোমান/আইডি লিঙ্ক (`slug_history` থেকে) ক্যানোনিকাল বাংলা লিঙ্কে পাঠানো হয়।
+- **তথ্য যাচাই** — কৃত্রিম সাল (২০০০) ডেটাবেসে তথ্য হিসেবে থাকে না; অনিশ্চিত তারিখ precision/year-range দিয়ে রাখা হয় (বিস্তারিত `docs/database.md`)।
+- **অবদান** — নতুন গান/তথ্য জমা দেওয়ার ফর্ম; জমা এখন Neon-এর `contributions` টেবিলে স্থায়ীভাবে থাকে।
 
 ## প্রযুক্তি
 
 - Next.js 15 (App Router) + React 18 + TypeScript
 - Tailwind CSS + Radix UI / shadcn-ui
-- ফাইল-ভিত্তিক ডেটা: `src/data/v2/*.json`
-- Firebase/Genkit ডিপেন্ডেন্সি ঐচ্ছিক ইন্টিগ্রেশনের জন্য
+- ডেটাবেস: Neon PostgreSQL + Drizzle ORM (`src/db/schema.ts`)। `src/data/v2/*.json` এখন আর্কাইভ/সিড ও অফলাইন fallback
+- Genkit ডিপেন্ডেন্সি ঐচ্ছিক AI ইন্টিগ্রেশনের জন্য
 
 ## চালানো
 
 ```bash
 npm install
-npm run dev        # http://localhost:9002
+npm run dev        # http://localhost:3000
 npm run build
 npm run typecheck
 ```
 
 ## ডেটা
 
+মূল ডেটাবেস **Neon PostgreSQL** — স্কিমা `src/db/schema.ts`, মাইগ্রেশন
+`drizzle/`, পরিচালনা ও যাচাইয়ের নির্দেশনা `docs/database.md`-তে:
+
+```bash
+npm run db:migrate   # মাইগ্রেশন প্রয়োগ
+npm run db:import    # JSON সিড থেকে ইমপোর্ট (খালি DB-তে)
+npm run db:check     # ইন্টেগ্রিটি যাচাই
 ```
-src/data/v2/
-  works.json        # গান/রচনা
-  lyrics.json       # লিরিক্স
-  artists.json      # শিল্পী
-  recordings.json   # রেকর্ডিং
-  genres.json       # ঘরানা
-  search-index.json # সার্চ ইনডেক্স
-  stats.json        # পরিসংখ্যান
-```
+
+`src/data/v2/*.json` ফাইলগুলো এখন আর্কাইভ/সিড উৎস ও DB অনুপলব্ধ থাকলে
+অফলাইন fallback হিসেবে ব্যবহৃত হয়।
 
 ## রুট
 

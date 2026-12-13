@@ -41,7 +41,8 @@ import {
   works as worksT,
 } from '@/db/schema';
 import type { ArtistV2, ContributionV2, GenreV2, LyricsV2, RecordingV2, SourceV2, WorkV2 } from '@/types/v2';
-import { decodeSlugParam, normalizeSearchQuery, romanVariantsForSearch } from '@/lib/utils';
+import { decodeSlugParam, normalizeSearchQuery } from '@/lib/utils';
+import { rankArtists, rankWorks } from '@/lib/search';
 import * as jsonData from './v2-json-data';
 
 const iso = (v: unknown): string => {
@@ -484,39 +485,25 @@ export async function getPlatformStats() {
  * displayed as a name.
  */
 export async function searchV2(query: string, options?: { genre?: string; year?: number }) {
-  return withDb(async () => {
-    const db = getDb();
-    if (!db || !query?.trim()) return [];
-    const q = normalizeSearchQuery(query);
-    if (!q) return [];
-    const qTokens = q.split(/\s+/).filter(Boolean);
-    const first = `%${qTokens[0]}%`;
-    const result: any = await db.execute(sql`
-      SELECT entity_id, legacy_id, title, normalized_text,
-             similarity(normalized_text, ${q}) AS sim
-      FROM ${searchDocuments}
-      WHERE entity_type = 'work'
-        AND (normalized_text ILIKE ${first} OR similarity(normalized_text, ${q}) > 0.08)
-      ORDER BY sim DESC
-      LIMIT 300`);
-    const rows: any[] = Array.isArray(result) ? result : (result.rows ?? []);
-    const cat = await loadCatalog();
-    const byLegacy = new Map(cat.works.map((w) => [w.id, w]));
-    const matched = rows
-      .filter((r) => qTokens.every((t) => String(r.normalized_text).includes(t) || String(r.normalized_text).includes(q)))
-      .map((r) => byLegacy.get(r.legacy_id))
-      .filter((w): w is WorkV2 => !!w);
-    const scored = matched.map((work) => {
-      let score = 0;
-      const bnTitle = normalizeSearchQuery(work.title_bn);
-      if (bnTitle.includes(q)) score += 10;
-      if (romanVariantsForSearch(bnTitle).some((v) => v.includes(q))) score += 8;
-      if (normalizeSearchQuery(work.lyricist_name || '').includes(q)) score += 5;
-      if (normalizeSearchQuery(work.composer_name || '').includes(q)) score += 4;
-      return { work, score };
-    });
-    return scored.sort((a, b) => b.score - a.score).map((s) => s.work).slice(0, 50);
-  }, () => jsonData.searchV2(query, options));
+  return withDb(
+    async () => rankWorks((await loadCatalog()).works, query),
+    () => jsonData.searchV2(query, options),
+  );
+}
+
+/** Searches artist names (Bengali + hidden roman aliases). */
+export async function searchArtistsV2(query: string): Promise<ArtistV2[]> {
+  return withDb(
+    async () => rankArtists((await loadCatalog()).artists, query),
+    async () => rankArtists(await jsonData.getAllArtists(), query),
+  );
+}
+
+/** Grouped search used by the search page tabs. */
+export async function searchAllV2(query: string): Promise<{ works: WorkV2[]; artists: ArtistV2[]; albums: unknown[] }> {
+  const [works, artists] = await Promise.all([searchV2(query), searchArtistsV2(query)]);
+  // No release/album data is published yet, so the albums tab is empty.
+  return { works, artists, albums: [] };
 }
 
 export async function submitContribution(

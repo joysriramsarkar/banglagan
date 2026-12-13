@@ -234,5 +234,18 @@
     ],
     "created_at": "2026-09-17T12:35:16.558963+00:00",
     "updated_at": "2026-09-17T12:35:16.558968+00:00"
+  },
+  {
+    "id": "GEN000018",
+    "name_bn": "চর্যাপদ",
+    "name_en": "Charyapada",
+    "category": "classical",
+    "description": "আনুমানিক ৯৫০–১২০০ খ্রিস্টাব্দে রচিত প্রাচীন বাংলা বৌদ্ধ সহজিয়া পদাবলি",
+    "verification_status": "verified",
+    "source_ids": [
+      "SRC000009"
+    ],
+    "created_at": "2026-12-13T17:11:09.764Z",
+    "updated_at": "2026-12-13T17:11:09.764Z"
   }
 ]

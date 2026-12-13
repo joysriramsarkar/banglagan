@@ -4,7 +4,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import SearchBar from '@/components/search-bar';
-import { Music, Users, Calendar, Library, PlusCircle, Sparkles, Feather, Disc3 } from 'lucide-react';
+import { Music, Users, Calendar, Library, PlusCircle, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function Header() {
@@ -13,8 +13,6 @@ export default function Header() {
   const navLinks = [
     { href: '/songs', label: 'সকল গান', icon: Music },
     { href: '/artists', label: 'শিল্পী', icon: Users },
-    { href: '/lyricists', label: 'গীতিকার', icon: Feather },
-    { href: '/composers', label: 'সুরকার', icon: Disc3 },
     { href: '/genres', label: 'ঘরানা', icon: Library },
     { href: '/timeline', label: 'টাইমলাইন', icon: Calendar },
     { href: '/contribute', label: 'তথ্য যোগ করুন', icon: PlusCircle, highlight: true },

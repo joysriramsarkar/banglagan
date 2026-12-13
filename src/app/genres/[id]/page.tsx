@@ -129,7 +129,7 @@ export default async function GenreDetailPage({ params }: { params: Promise<{ id
                       style={{ height: `${height}%` }}
                       title={`${decade}-এর দশক: ${count}টি গান`}
                     />
-                    <span className="text-[9px] text-muted-foreground rotate-45 origin-left ml-1">{decade}</span>
+                    <span className="text-[9px] text-muted-foreground rotate-45 origin-left ml-1">{toBengaliNumerals(decade)}</span>
                   </div>
                 );
               })}

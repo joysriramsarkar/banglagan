@@ -324,7 +324,8 @@ export const normalizeSearchQuery = (query: string): string => {
   return query
     .normalize('NFC')
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
+    // Keep letters, combining marks (Bengali vowel signs are marks), numbers, spaces
+    .replace(/[^\p{L}\p{M}\p{N}\s]+/gu, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 };

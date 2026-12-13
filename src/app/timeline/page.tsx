@@ -58,7 +58,7 @@ export default async function TimelinePage() {
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="text-2xl font-bold text-foreground bg-secondary/50 px-3 py-1 rounded-xl">
-                  {decade}
+                  {toBengaliNumerals(decade)}
                 </h2>
                 <Badge variant="outline" className="text-xs">
                   {toBengaliNumerals(songs.length)}টি গান নথিভুক্ত

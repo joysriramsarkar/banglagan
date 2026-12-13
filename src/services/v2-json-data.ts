@@ -22,6 +22,7 @@ import {
   romanVariantsForSearch,
   toBengaliNumerals,
 } from '@/lib/utils';
+import { rankWorks } from '@/lib/search';
 
 /*
  * The migrated dataset had a placeholder year (2000) on every single work and
@@ -342,51 +343,7 @@ export async function getPlatformStats() {
  * without showing any roman text as a song/artist name in the UI.
  */
 export async function searchV2(query: string, options?: { genre?: string; year?: number }) {
-  if (!query || !query.trim()) {
-    return [];
-  }
-
-  const q = normalizeSearchQuery(query);
-  if (!q) return [];
-  const qTokens = q.split(/\s+/).filter(Boolean);
-
-  const matched = searchIndex.filter((item: any) => {
-    const haystacks = [
-      item.title_bn || '',
-      item.title_en || '',
-      item.lyricist || '',
-      item.composer || '',
-    ].map(v => normalizeSearchQuery(v));
-    const work = worksById.get(item.id);
-    if (work) {
-      haystacks.push(normalizeSearchQuery(work.title_bn));
-      haystacks.push(...romanVariantsForSearch(work.title_bn));
-      haystacks.push(...romanVariantsForSearch(work.lyricist_name || ''));
-      haystacks.push(...romanVariantsForSearch(work.composer_name || ''));
-    }
-
-    const all = haystacks.join(' ');
-    if (all.includes(q)) return true;
-    return qTokens.every(token => all.includes(token));
-  });
-
-  // Convert matched to full Work objects with ranking
-  const results = matched.map((item: any) => {
-    const work = worksById.get(item.id);
-    let score = 0;
-    const bnTitle = normalizeSearchQuery(item.title_bn);
-    const enTitle = normalizeSearchQuery(item.title_en || '');
-    if (bnTitle.includes(q)) score += 10;
-    if (romanVariantsForSearch(bnTitle).some(v => v.includes(q))) score += 8;
-    if (enTitle.includes(q)) score += 7;
-    if (normalizeSearchQuery(item.lyricist || '').includes(q)) score += 5;
-    if (normalizeSearchQuery(item.composer || '').includes(q)) score += 4;
-    return { work: work || item, score };
-  })
-  .sort((a: any, b: any) => b.score - a.score)
-  .map((item: any) => item.work);
-
-  return results.slice(0, 50);
+  return rankWorks(works, query);
 }
 
 export async function submitContribution(data: Omit<ContributionV2, 'id' | 'timestamp' | 'status'>): Promise<ContributionV2> {

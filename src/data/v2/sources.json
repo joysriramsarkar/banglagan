@@ -38,5 +38,73 @@
     "verification_status": "verified",
     "created_at": "2026-09-17T12:35:16.513738+00:00",
     "updated_at": "2026-09-17T12:35:16.513740+00:00"
+  },
+  {
+    "id": "SRC000004",
+    "type": "reference_website",
+    "title": "Wikidata",
+    "publisher": "Wikimedia Foundation",
+    "url": "https://www.wikidata.org",
+    "reliability": "high",
+    "verification_status": "verified",
+    "created_at": "2026-12-13T17:11:09.764Z",
+    "updated_at": "2026-12-13T17:11:09.764Z"
+  },
+  {
+    "id": "SRC000005",
+    "type": "encyclopedia",
+    "title": "বাংলা উইকিপিডিয়া",
+    "publisher": "উইকিমিডিয়া ফাউন্ডেশন",
+    "url": "https://bn.wikipedia.org",
+    "reliability": "medium",
+    "verification_status": "verified",
+    "created_at": "2026-12-13T17:11:09.764Z",
+    "updated_at": "2026-12-13T17:11:09.764Z"
+  },
+  {
+    "id": "SRC000006",
+    "type": "encyclopedia",
+    "title": "English Wikipedia",
+    "publisher": "Wikimedia Foundation",
+    "url": "https://en.wikipedia.org",
+    "reliability": "medium",
+    "verification_status": "verified",
+    "created_at": "2026-12-13T17:11:09.764Z",
+    "updated_at": "2026-12-13T17:11:09.764Z"
+  },
+  {
+    "id": "SRC000007",
+    "type": "database",
+    "title": "MusicBrainz",
+    "publisher": "MetaBrainz Foundation",
+    "url": "https://musicbrainz.org",
+    "reliability": "high",
+    "verification_status": "verified",
+    "created_at": "2026-12-13T17:11:09.764Z",
+    "updated_at": "2026-12-13T17:11:09.764Z"
+  },
+  {
+    "id": "SRC000008",
+    "type": "media_repository",
+    "title": "Wikimedia Commons",
+    "publisher": "Wikimedia Foundation",
+    "url": "https://commons.wikimedia.org",
+    "reliability": "high",
+    "verification_status": "verified",
+    "created_at": "2026-12-13T17:11:09.764Z",
+    "updated_at": "2026-12-13T17:11:09.764Z"
+  },
+  {
+    "id": "SRC000009",
+    "type": "book",
+    "title": "চর্যাচর্যবিনিশ্চয় (হরপ্রসাদ শাস্ত্রী সম্পাদিত)",
+    "author": "হরপ্রসাদ শাস্ত্রী",
+    "publisher": "বঙ্গীয় সাহিত্য পরিষদ",
+    "year": 1916,
+    "url": "https://archive.org/details/charyacharyavinischaya",
+    "reliability": "high",
+    "verification_status": "verified",
+    "created_at": "2026-12-13T17:11:09.764Z",
+    "updated_at": "2026-12-13T17:11:09.764Z"
   }
 ]

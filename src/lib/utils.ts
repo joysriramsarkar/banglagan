@@ -191,11 +191,12 @@ const ROMAN_CONSONANTS: Record<string, string> = {
   'ত': 't', 'থ': 'th', 'দ': 'd', 'ধ': 'dh', 'ন': 'n',
   'প': 'p', 'ফ': 'ph', 'ব': 'b', 'ভ': 'bh', 'ম': 'm',
   'য': 'j', 'র': 'r', 'ল': 'l', 'শ': 'sh', 'ষ': 'sh',
-  'স': 's', 'হ': 'h', 'য়': 'y', 'ড়': 'r', 'ঢ়': 'r',
+  'স': 's', 'হ': 'h', 'য়': 'y', 'ড়': 'r', 'ঢ়': 'r', 'ৎ': 't',
 };
 
 const ROMAN_VOWELS: Record<string, string> = {
   'অ': 'a', 'আ': 'a', 'ই': 'i', 'ঈ': 'i', 'উ': 'u', 'ঊ': 'u',
+  'ঋ': 'ri', 'ৠ': 'ri', 'ঌ': 'li', 'ৡ': 'li',
   'এ': 'e', 'ঐ': 'ai', 'ও': 'o', 'ঔ': 'au',
 };
 
@@ -233,61 +234,85 @@ export const romanizeBengaliForSearch = (
   const chars = Array.from(text.normalize('NFC'));
   let out = '';
 
-  for (let i = 0; i < chars.length; i++) {
+  let i = 0;
+  while (i < chars.length) {
     const ch = chars[i];
 
     const consonant = romanConsonantAt(chars, i);
     if (consonant) {
       const { base, extra } = consonant;
-      i += extra;
-      const next = chars[i + 1];
+      // য inside a conjunct is the glide "y" (ধ্যান → dhyan), not "j".
+      const isConjunctY = ch === 'য' && chars[i - 1] === '্';
+      // ঙ inside a conjunct is "n" (তীর্থঙ্কর → tirthankar, অঙ্ক → ank).
+      const isConjunctNg = ch === 'ঙ' && chars[i + 1] === '্';
+      // ব after স/দ/জ inside a conjunct is the glide "w" (স্বপন → swapan,
+      // দ্বিজেন্দ্রলাল → dwijendralal), but শব্দ keeps "b".
+      const isConjunctW = ch === 'ব' && chars[i - 1] === '্' && ['স', 'দ', 'জ'].includes(chars[i - 2]);
+      out += isConjunctY ? 'y' : isConjunctNg ? 'n' : isConjunctW ? 'w' : base;
+      i += 1 + extra;
+      const next = chars[i];
 
       if (next === '্') {
-        // Conjunct: drop the inherent vowel and join the next consonant.
-        out += base;
+        // Conjunct: drop this consonant's inherent vowel and move on to the
+        // next consonant. The vowel, if any, belongs after the *last*
+        // consonant of the cluster (e.g. অঞ্জন → anjan, not anjn).
         i++;
-        const following = romanConsonantAt(chars, i + 1);
-        if (following) {
-          out += following.base;
-          i += 1 + following.extra;
-        }
+        continue;
+      }
+
+      if (next === 'ং' || next === 'ঃ' || next === 'ঁ') {
+        // Anusvara / visarga / candrabindu occupy the vowel slot, but the
+        // inherent vowel is still pronounced (সংগীত → sangit).
+        out += INHERENT_A + ROMAN_SIGNS[next];
+        i++;
         continue;
       }
 
       if (next && ROMAN_SIGNS[next] !== undefined) {
-        out += base + ROMAN_SIGNS[next];
+        out += ROMAN_SIGNS[next];
         i++;
-      } else {
-        out += base + INHERENT_A;
+        continue;
       }
+
+      out += INHERENT_A;
       continue;
     }
 
     if (ch === 'অ' && options?.aAsO) {
       out += 'o';
+      i++;
       continue;
     }
     if (ROMAN_VOWELS[ch] !== undefined) {
       out += ROMAN_VOWELS[ch];
+      i++;
       continue;
     }
     if (ROMAN_SIGNS[ch] !== undefined) {
       out += ROMAN_SIGNS[ch];
+      i++;
       continue;
     }
-    if (ch === '্') continue;
+    if (ch === '্') {
+      i++;
+      continue;
+    }
     if (BENGALI_DIGITS[ch] !== undefined) {
       out += BENGALI_DIGITS[ch];
+      i++;
       continue;
     }
     if (/[a-z]/i.test(ch)) {
       out += ch.toLowerCase();
+      i++;
       continue;
     }
     if (/\s/.test(ch)) {
       out += ' ';
+      i++;
       continue;
     }
+    i++;
   }
 
   return out

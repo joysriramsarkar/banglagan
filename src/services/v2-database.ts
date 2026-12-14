@@ -204,7 +204,9 @@ async function loadCatalog(): Promise<Catalog> {
       id: publicId(a), uuid: a.id, name_bn: a.nameBn,
       name_en: aliases.find((x) => x.kind === 'roman_search')?.alias,
       slug: a.slug,
-      aliases: aliases.filter((x) => x.isDisplay).map((x) => x.alias),
+      // All aliases (Bengali and roman) are search keys only; the UI never
+      // renders them, so roman aliases are safe to keep for Latin queries.
+      aliases: aliases.map((x) => x.alias),
       type: (a.type || 'person') as ArtistV2['type'], gender: a.gender,
       birth_date: a.birthDate || (a.birthYear ? String(a.birthYear) : null),
       death_date: a.deathDate || (a.deathYear ? String(a.deathYear) : null),
